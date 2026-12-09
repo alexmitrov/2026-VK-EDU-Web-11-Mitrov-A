@@ -40,3 +40,17 @@ docker compose up --build
 2. Откройте браузер и перейдите по адресу 127.0.0.1:8000
 
 3. Для остановки выполните Ctrl + C
+# Домашнее задание №1: Верстка статического сайта
+
+## Как отрыть верстку
+- Склонируйте репозиторий
+- Откройте файл public/index.html с помощью браузера
+
+## Страницы
+- index.html
+- base.html
+- ask.html
+- login.html
+- profile.html
+- question.html
+- signup.html
