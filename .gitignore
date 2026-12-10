@@ -85,6 +85,7 @@ celerybeat.pid
 *.sage.py
 
 .env
+.env.docker
 .venv
 env/
 venv/
@@ -115,3 +116,6 @@ cython_debug/
 .vscode/
 
 media/
+ask_brains/static/
+
+

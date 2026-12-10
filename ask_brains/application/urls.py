@@ -16,6 +16,10 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
+from django.urls import include
+
+from django.conf import settings
+from django.conf.urls.static import static
 
 from questions import views as question_views
 from core import views as core_views
@@ -23,11 +27,20 @@ from core import views as core_views
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', question_views.index, name='index'),
-    path('hot', question_views.hot, name='hot'),
+    path('hot/', question_views.hot, name='hot'),
     path('tag/<str:tag_name>/', question_views.tag, name='tag'),
     path('question/<int:question_id>/', question_views.question, name='question'),
     path('ask/', question_views.ask, name='ask'),
     path('login/', core_views.login_view, name='login'),
     path('signup/', core_views.signup_view, name='signup'),
-    path('profile/', core_views.profile_view, name='profile')
+    path('profile/', core_views.profile_view, name='profile'),
+    path('logout/', core_views.logout_view, name='logout'),
 ]
+
+urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+if settings.DEBUG:
+    import debug_toolbar
+    urlpatterns = [
+        path('__debug__/', include(debug_toolbar.urls)),
+    ] + urlpatterns
