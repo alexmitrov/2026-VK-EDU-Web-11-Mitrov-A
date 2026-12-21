@@ -7,11 +7,7 @@
         <div class="card-body">
             <div class="row">
                 <div class="col-4 col-md-3 col-lg-2 text-center">
-                    {% if question.author and question.author.profile.avatar %}
-                        <img src="{{ question.author.profile.avatar.url }}" class="img-fluid border mb-2" alt="avatar">
-                    {% else %}
-                        <img src="{% static 'questions/img/avatar.jpeg' %}" class="img-fluid border mb-2" alt="avatar">
-                    {% endif %}
+                    <img src="{% static 'questions/img/avatar.jpeg' %}" class="img-fluid border mb-2" alt="avatar">
                     <div class="d-flex align-items-center justify-content-center border rounded">
                         {% if question.vote == 1 %}
                             <button class="btn btn-sm px-1 py-0 btn-success text-white" type="button" aria-label="Нравится" aria-pressed="true">&uarr;</button>
@@ -33,12 +29,12 @@
                     <p>{{ question.text }}</p>
                     <div class="small text-muted mb-2">
                         <span>{{ question.created_at|date:"d.m.Y, H:i" }}</span>
-                        <span class="ms-3">Ответов: {{ answers|length }}</span>
+                        <span class="ms-3">Ответов: {{ question.answers_count }}</span>
                     </div>
                     <div class="small">
                         Тэги:
-                        {% for tag in question.top_tags %}
-                            <a href="{% url 'tag' tag_name=tag.name %}" class="text-decoration-none">{{ tag.name }}</a>
+                        {% for tag in question.tags.all %}
+                            <a href="/?tag={{ tag.name|urlencode }}" class="text-decoration-none">{{ tag.name }}</a>
                         {% endfor %}
                     </div>
                 </div>
@@ -52,11 +48,7 @@
             <div class="card-body">
                 <div class="row">
                     <div class="col-4 col-md-3 col-lg-2 text-center">
-                        {% if answer.author and answer.author.profile.avatar %}
-                            <img src="{{ answer.author.profile.avatar.url }}" class="img-fluid border mb-2" alt="avatar">
-                        {% else %}
-                            <img src="{% static 'questions/img/avatar.jpeg' %}" class="img-fluid border mb-2" alt="avatar">
-                        {% endif %}
+                        <img src="{% static 'questions/img/avatar.jpeg' %}" class="img-fluid border mb-2" alt="avatar">
                         <div class="d-flex align-items-center justify-content-center border rounded mb-2">
                             {% if answer.vote == 1 %}
                                 <button class="btn btn-sm px-1 py-0 btn-success text-white" type="button" aria-label="Нравится" aria-pressed="true">&uarr;</button>

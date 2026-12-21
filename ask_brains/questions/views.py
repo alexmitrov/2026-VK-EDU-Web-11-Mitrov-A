@@ -1,96 +1,64 @@
-import re
-from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
-from django.db.models import Sum, Case, When, Value, IntegerField
-from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
-from .models import Question, Answer, Tag
+from django.shortcuts import get_object_or_404, render
 
-VALID_TAG_RE = re.compile(r'^[a-zA-Zа-яА-ЯёЁ0-9_\-]+$')
+from .models import Question
+from .services import get_question_detail, handle_ask, render_question_detail, submit_answer
+from .utils import get_pagination_query, paginate
 
 
-def paginate(objects_list, request, per_page=5):
-    paginator = Paginator(objects_list, per_page)
-    page_number = request.GET.get('page', 1)
-    try:
-        page = paginator.page(page_number)
-    except PageNotAnInteger:
-        page = paginator.page(1)
-    except EmptyPage:
-        page = paginator.page(1)
-    return page
+def render_question_list(
+    request,
+    queryset,
+    template_name,
+    context=None,
+    count_queryset=None,
+    ratings_in_queryset=False,
+):
+    page_obj = paginate(queryset, request, count_queryset=count_queryset)
+    questions = page_obj.object_list.with_tags().with_counts()
+    if not ratings_in_queryset:
+        questions = questions.with_ratings(request.user)
+    page_obj.object_list = questions
+    data = {'questions': page_obj.object_list, 'page_obj': page_obj, 'query_params': get_pagination_query(request)}
+    if context:
+        data.update(context)
+    return render(request, template_name, data)
 
 
 def index(request):
-    questions = Question.objects.new().with_tags().with_ratings(request.user)
-    page_obj = paginate(questions, request, per_page=5)
-    return render(request, 'questions/index.html', {
-        'questions': page_obj.object_list,
-        'page_obj': page_obj,
-    })
+    queryset = Question.objects.new()
+    query = request.GET.get('q', '').strip()
+    tag_name = request.GET.get('tag', '').strip()
+    if query:
+        queryset = queryset.search(query)
+    if tag_name:
+        queryset = queryset.by_tag(tag_name)
+    return render_question_list(
+        request,
+        queryset,
+        'questions/index.html',
+        {'tag_name': tag_name},
+    )
 
 
 def hot(request):
-    questions = Question.objects.best().with_tags().with_ratings(request.user)
-    page_obj = paginate(questions, request, per_page=5)
-    return render(request, 'questions/hot.html', {
-        'questions': page_obj.object_list,
-        'page_obj': page_obj,
-    })
+    return render_question_list(
+        request,
+        Question.objects.best(request.user),
+        'questions/hot.html',
+        count_queryset=Question.objects.all(),
+        ratings_in_queryset=True,
+    )
 
-
-def tag(request, tag_name):
-    questions = Question.objects.by_tag(tag_name).with_tags().with_ratings(request.user)
-    page_obj = paginate(questions, request, per_page=5)
-    return render(request, 'questions/tag.html', {
-        'questions': page_obj.object_list,
-        'page_obj': page_obj,
-        'tag_name': tag_name,
-    })
 
 
 def question(request, question_id):
-    q = get_object_or_404(Question.objects.with_tags().with_ratings(request.user), id=question_id)
+    current_question = get_question_detail(question_id, request.user)
     if request.method == 'POST':
-        if not request.user.is_authenticated:
-            return redirect('login')
-        text = request.POST.get('text', '').strip()
-        if text:
-            Answer.objects.create(question=q, author=request.user, text=text)
-        return redirect('question', question_id=question_id)
-    answers_qs = q.answers.select_related('author', 'author__profile').annotate(
-        rating=Sum('likes__value', default=0)
-    )
-    if request.user.is_authenticated:
-        answers_qs = answers_qs.annotate(
-            vote=Case(
-                When(likes__user=request.user, then='likes__value'),
-                default=Value(0),
-                output_field=IntegerField(),
-            )
-        )
-    else:
-        answers_qs = answers_qs.annotate(vote=Value(0, output_field=IntegerField()))
-    answers_page = paginate(answers_qs, request, per_page=5)
-    return render(request, 'questions/question.html', {
-        'question': q,
-        'answers': answers_page.object_list,
-        'page_obj': answers_page,
-    })
+        return submit_answer(request, current_question)
+    return render_question_detail(request, current_question)
 
 
 @login_required
 def ask(request):
-    if request.method == 'POST':
-        title = request.POST.get('title', '').strip()
-        text = request.POST.get('text', '').strip()
-        tags_raw = request.POST.get('tags', '')
-        if not title:
-            return render(request, 'questions/ask.html', {'error': 'Заголовок не может быть пустым.'})
-        q = Question.objects.create(title=title, text=text, author=request.user)
-        raw_tags = [t.strip() for t in tags_raw.split(',') if t.strip()]
-        valid_tags = [t for t in raw_tags if VALID_TAG_RE.match(t)][:3]
-        for name in valid_tags:
-            tag_obj, _ = Tag.objects.get_or_create(name=name)
-            q.tags.add(tag_obj)
-        return redirect('question', question_id=q.id)
-    return render(request, 'questions/ask.html')
+    return handle_ask(request)

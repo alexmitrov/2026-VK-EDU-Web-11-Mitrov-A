@@ -4,11 +4,7 @@
     <div class="card-body">
         <div class="row">
             <div class="col-4 col-md-3 col-lg-2 text-center">
-                {% if obj.author and obj.author.profile.avatar %}
-                    <img src="{{ obj.author.profile.avatar.url }}" alt="Avatar" class="img-fluid border border-dark mb-2" style="max-width: 64px;">
-                {% else %}
-                    <img src="{% static 'questions/img/avatar.jpeg' %}" alt="Avatar" class="img-fluid border border-dark mb-2" style="max-width: 64px;">
-                {% endif %}
+                <img src="{% static 'questions/img/avatar.jpeg' %}" alt="Avatar" class="img-fluid border border-dark mb-2" style="max-width: 64px;">
                 <div class="d-flex align-items-center justify-content-center border border-dark rounded">
                     {% if obj.vote == 1 %}
                         <button class="btn btn-sm px-1 py-0 btn-success text-white" type="button" aria-label="Нравится" aria-pressed="true">&uarr;</button>
@@ -35,11 +31,11 @@
                 <div class="d-flex flex-wrap gap-3 small">
                     <a href="{% url 'question' question_id=obj.id %}#answer-form" class="text-decoration-none">ответить ({{ obj.answers_count }})</a>
                     <div>Тэги:
-                        {% for tag in obj.top_tags|slice:":3" %}
-                            <a href="{% url 'tag' tag_name=tag.name %}" class="badge bg-secondary text-decoration-none">{{ tag.name }}</a>
+                        {% for tag in obj.tags.all|slice:":3" %}
+                            <a href="/?tag={{ tag.name|urlencode }}" class="badge bg-secondary text-decoration-none">{{ tag.name }}</a>
                         {% endfor %}
-                        {% if obj.tags_count > 3 %}
-                            <span class="text-muted">+{{ obj.tags_count|add:"-3" }}</span>
+                        {% if obj.tags.all|length > 3 %}
+                            <span class="text-muted">+{{ obj.tags.all|length|add:"-3" }}</span>
                         {% endif %}
                     </div>
                 </div>

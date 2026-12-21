@@ -1,87 +1,149 @@
 import random
-from django.core.management.base import BaseCommand
+import uuid
+
 from django.contrib.auth.models import User
+from django.core.management.base import BaseCommand, CommandError
+from django.contrib.auth.hashers import make_password
 from faker import Faker
-from questions.models import Question, Answer, Tag, QuestionLike, AnswerLike
+
+from questions.models import Answer, AnswerLike, Question, QuestionLike, Tag
+
 
 fake = Faker('ru_RU')
-BATCH_SIZE = 10000
+BATCH_SIZE = 5000
+TEST_PASSWORD = 'Test12345'
 
 
 class Command(BaseCommand):
     help = 'Заполняет базу тестовыми данными'
 
     def add_arguments(self, parser):
-        parser.add_argument('ratio', type=int, help='Коэффициент заполнения')
+        parser.add_argument('ratio', type=int)
 
     def handle(self, *args, **options):
         ratio = options['ratio']
+        if ratio < 2:
+            raise CommandError('ratio должен быть не меньше 2.')
 
+        user_ids = self.create_users(ratio)
+        tag_ids = self.create_tags(ratio)
+        question_ids = self.create_questions(ratio * 10, user_ids, tag_ids)
+        answer_ids = self.create_answers(ratio * 100, question_ids, user_ids)
+
+        total_likes = ratio * 200
+        question_likes_count = min(total_likes // 2, len(question_ids) * ratio)
+        answer_likes_count = total_likes - question_likes_count
+
+        self.create_likes(QuestionLike, 'question', question_ids, user_ids, question_likes_count)
+        self.create_likes(AnswerLike, 'answer', answer_ids, user_ids, answer_likes_count)
+
+        self.stdout.write(self.style.SUCCESS(
+            f'Добавлено: пользователей — {ratio}, вопросов — {ratio * 10}, '
+            f'ответов — {ratio * 100}, тегов — {ratio}, оценок — {total_likes}. '
+            f'Пароль тестовых пользователей: {TEST_PASSWORD}'
+        ))
+
+    def create_users(self, count):
         self.stdout.write('Создание пользователей')
-        users = [
-            User(username=fake.user_name(), email=fake.email())
-            for _ in range(ratio)
-        ]
-        User.objects.bulk_create(users, ignore_conflicts=True, batch_size=BATCH_SIZE)
-        user_ids = list(User.objects.values_list('id', flat=True)[:ratio])
+        ids = []
+        for start in range(0, count, BATCH_SIZE):
+            batch_count = min(BATCH_SIZE, count - start)
+            users = [
+                User(
+                    username=f'{fake.user_name()[:130]}_{uuid.uuid4().hex[:12]}',
+                    email=fake.email(),
+                    password=make_password(TEST_PASSWORD),
+                    is_active=True,
+                )
+                for _ in range(batch_count)
+            ]
+            created = User.objects.bulk_create(users, batch_size=BATCH_SIZE)
+            ids.extend(user.pk for user in created)
+        return ids
 
-        self.stdout.write('Создание тегов...')
-        tags = [Tag(name=fake.word()) for _ in range(ratio)]
-        Tag.objects.bulk_create(tags, ignore_conflicts=True, batch_size=BATCH_SIZE)
-        tag_ids = list(Tag.objects.values_list('id', flat=True)[:ratio])
+    def create_tags(self, count):
+        self.stdout.write('Создание тегов')
+        ids = []
+        for start in range(0, count, BATCH_SIZE):
+            batch_count = min(BATCH_SIZE, count - start)
+            tags = [
+                Tag(name=f'{fake.word()[:35]}_{uuid.uuid4().hex[:12]}')
+                for _ in range(batch_count)
+            ]
+            created = Tag.objects.bulk_create(tags, batch_size=BATCH_SIZE)
+            ids.extend(tag.pk for tag in created)
+        return ids
 
+    def create_questions(self, count, user_ids, tag_ids):
         self.stdout.write('Создание вопросов')
-        questions = [
-            Question(
-                title=fake.sentence(nb_words=6),
-                text=fake.paragraph(nb_sentences=3),
-                author_id=random.choice(user_ids),
-            )
-            for _ in range(ratio * 10)
-        ]
-        Question.objects.bulk_create(questions, batch_size=BATCH_SIZE)
-        question_ids = list(Question.objects.values_list('id', flat=True))
+        question_ids = []
+        through_model = Question.tags.through
+        relations = []
+        for start in range(0, count, BATCH_SIZE):
+            batch_count = min(BATCH_SIZE, count - start)
+            questions = [
+                Question(
+                    title=fake.sentence(nb_words=6)[:150],
+                    text=fake.paragraph(nb_sentences=3)[:3000],
+                    author_id=random.choice(user_ids),
+                )
+                for _ in range(batch_count)
+            ]
+            created = Question.objects.bulk_create(questions, batch_size=BATCH_SIZE)
+            batch_ids = [question.pk for question in created]
+            question_ids.extend(batch_ids)
+            for question_id in batch_ids:
+                for tag_id in random.sample(tag_ids, min(3, len(tag_ids))):
+                    relations.append(through_model(question_id=question_id, tag_id=tag_id))
+                if len(relations) >= BATCH_SIZE:
+                    through_model.objects.bulk_create(relations, batch_size=BATCH_SIZE)
+                    relations.clear()
+        if relations:
+            through_model.objects.bulk_create(relations, batch_size=BATCH_SIZE)
+        return question_ids
 
-        self.stdout.write('Добавление тегов к вопросам')
-        tag_relations = []
-        for q_id in question_ids:
-            selected = random.sample(tag_ids, min(3, len(tag_ids)))
-            for t_id in selected:
-                tag_relations.append(Question.tags.through(question_id=q_id, tag_id=t_id))
-        Question.tags.through.objects.bulk_create(tag_relations, ignore_conflicts=True, batch_size=BATCH_SIZE)
-
+    def create_answers(self, count, question_ids, user_ids):
         self.stdout.write('Создание ответов')
-        answers = [
-            Answer(
-                question_id=random.choice(question_ids),
-                author_id=random.choice(user_ids),
-                text=fake.paragraph(nb_sentences=2),
-            )
-            for _ in range(ratio * 100)
-        ]
-        Answer.objects.bulk_create(answers, batch_size=BATCH_SIZE)
-        answer_ids = list(Answer.objects.values_list('id', flat=True))
+        answer_ids = []
+        for start in range(0, count, BATCH_SIZE):
+            batch_count = min(BATCH_SIZE, count - start)
+            answers = [
+                Answer(
+                    question_id=random.choice(question_ids),
+                    author_id=random.choice(user_ids),
+                    text=fake.paragraph(nb_sentences=2)[:3000],
+                )
+                for _ in range(batch_count)
+            ]
+            created = Answer.objects.bulk_create(answers, batch_size=BATCH_SIZE)
+            answer_ids.extend(answer.pk for answer in created)
+        return answer_ids
 
-        self.stdout.write('Создание лайков вопросов')
-        q_likes = [
-            QuestionLike(
-                question_id=random.choice(question_ids),
-                user_id=random.choice(user_ids),
-                value=random.choice([1, -1]),
-            )
-            for _ in range(ratio * 200)
-        ]
-        QuestionLike.objects.bulk_create(q_likes, ignore_conflicts=True, batch_size=BATCH_SIZE)
+    def create_likes(self, model, relation_field, object_ids, user_ids, total_count):
+        self.stdout.write(f'Создание оценок: {model._meta.verbose_name_plural.lower()}')
+        if total_count == 0:
+            return
+        capacity_per_object = len(user_ids)
+        if total_count > len(object_ids) * capacity_per_object:
+            raise CommandError(f'Недостаточно уникальных пар для создания {model._meta.verbose_name_plural.lower()}.')
 
-        self.stdout.write('Создание лайков ответов')
-        a_likes = [
-            AnswerLike(
-                answer_id=random.choice(answer_ids),
-                user_id=random.choice(user_ids),
-                value=random.choice([1, -1]),
-            )
-            for _ in range(ratio * 200)
-        ]
-        AnswerLike.objects.bulk_create(a_likes, ignore_conflicts=True, batch_size=BATCH_SIZE)
-
-        self.stdout.write(self.style.SUCCESS('База заполнена!'))
+        batch = []
+        remaining = total_count
+        for object_index, object_id in enumerate(object_ids):
+            if remaining == 0:
+                break
+            count_for_object = min(capacity_per_object, remaining)
+            first_user_index = (object_index * count_for_object) % len(user_ids)
+            for offset in range(count_for_object):
+                user_id = user_ids[(first_user_index + offset) % len(user_ids)]
+                batch.append(model(
+                    **{f'{relation_field}_id': object_id},
+                    user_id=user_id,
+                    value=random.choice((model.LIKE, model.DISLIKE)),
+                ))
+                if len(batch) >= BATCH_SIZE:
+                    model.objects.bulk_create(batch, batch_size=BATCH_SIZE)
+                    batch.clear()
+            remaining -= count_for_object
+        if batch:
+            model.objects.bulk_create(batch, batch_size=BATCH_SIZE)
