@@ -6,7 +6,7 @@ __pycache__/
 *.py[cod]
 *.sqlite3
 /static/
-/media/
+ask_brains/media/
 .pytest_cache/
 .coverage
 .venv/

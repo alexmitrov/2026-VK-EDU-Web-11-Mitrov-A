@@ -1,5 +1,4 @@
 {% extends 'core/layout/base.html' %}
-{% load static %}
 
 {% block title %}AskBrains - Регистрация{% endblock %}
 
@@ -7,44 +6,15 @@
 <div class="row justify-content-center">
     <div class="col-12 col-md-8 col-lg-6">
         <h1 class="h3 mb-4">Регистрация</h1>
-
-        {% if error %}
-            <div class="alert alert-danger" role="alert">
-                {{ error }}
-            </div>
-        {% endif %}
-
         <form method="POST" action="{% url 'signup' %}">
             {% csrf_token %}
-
-            <div class="mb-3">
-                <label for="regLogin" class="form-label">Логин</label>
-                <input type="text" class="form-control border-dark {% if username_error %}is-invalid{% endif %}" id="regLogin" name="username" maxlength="50" value="{{ username|default:'' }}" placeholder="Введите свой логин" required>
-                {% if username_error %}<div class="invalid-feedback">{{ username_error }}</div>{% endif %}
-                <div class="form-text">Используйте латиницу, цифры и символ подчёркивания. До 50 символов.</div>
-            </div>
-
-            <div class="mb-3">
-                <label for="regEmail" class="form-label">Email</label>
-                <input type="email" class="form-control border-dark {% if email_error %}is-invalid{% endif %}" id="regEmail" name="email" maxlength="100" value="{{ email|default:'' }}" placeholder="example@mail.com" required>
-                {% if email_error %}
-                    <div class="invalid-feedback">{{ email_error }}</div>
-                {% endif %}
-            </div>
-
-            <div class="mb-3">
-                <label for="regPass" class="form-label">Пароль</label>
-                <input type="password" class="form-control border-dark {% if password_error %}is-invalid{% endif %}" id="regPass" name="password" maxlength="100" placeholder="********" required>
-                {% if password_error %}<div class="invalid-feedback">{{ password_error }}</div>{% endif %}
-                <div class="form-text">Не менее 8 символов, буквы и цифры.</div>
-            </div>
-
-            <div class="mb-3">
-                <label for="regPassRep" class="form-label">Повторите пароль</label>
-                <input type="password" class="form-control border-dark {% if password_rep_error %}is-invalid{% endif %}" id="regPassRep" name="password_rep" maxlength="100" placeholder="********" required>
-                {% if password_rep_error %}<div class="invalid-feedback">{{ password_rep_error }}</div>{% endif %}
-            </div>
-
+            {% for field in form %}
+                <div class="mb-3">
+                    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                    <input type="{% if field.name == 'password' or field.name == 'password_rep' %}password{% else %}{{ field.field.widget.input_type }}{% endif %}" class="form-control border-dark {% if field.errors %}is-invalid{% endif %}" id="{{ field.id_for_label }}" name="{{ field.html_name }}" value="{% if field.field.widget.input_type != 'password' %}{{ field.value|default:'' }}{% endif %}" {% if field.field.required %}required{% endif %}>
+                    {% for error in field.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                </div>
+            {% endfor %}
             <button type="submit" class="btn btn-primary">Зарегистрироваться</button>
         </form>
     </div>

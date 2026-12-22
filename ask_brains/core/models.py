@@ -9,7 +9,6 @@ class Profile(models.Model):
         related_name='profile',
         verbose_name='Пользователь',
     )
-    nickname = models.CharField('Никнейм', max_length=50, blank=True)
     avatar = models.ImageField('Аватар', upload_to='avatars/', blank=True, null=True)
 
     class Meta:

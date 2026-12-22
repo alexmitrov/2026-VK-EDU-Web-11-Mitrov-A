@@ -1,77 +1,72 @@
-from django.contrib.auth import authenticate, login, logout
-from django.contrib.auth.models import User
-from django.core.exceptions import ValidationError
-from django.core.validators import validate_email
+from django.contrib.auth import login, logout, update_session_auth_hash
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
+from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 
-
-def validate_signup_data(username, email, password, password_rep):
-    errors = {}
-    username = (username or '').strip()
-    email = (email or '').strip()
-
-    if not username:
-        errors['username_error'] = 'Логин не может быть пустым.'
-    elif len(username) > 50:
-        errors['username_error'] = 'Логин не должен превышать 50 символов.'
-    elif User.objects.filter(username=username).exists():
-        errors['username_error'] = 'Данный логин занят.'
-
-    if not email:
-        errors['email_error'] = 'Email не может быть пустым.'
-    elif len(email) > 254:
-        errors['email_error'] = 'Email не должен превышать 254 символа.'
-    else:
-        try:
-            validate_email(email)
-        except ValidationError:
-            errors['email_error'] = 'Некорректный email.'
-        else:
-            if User.objects.filter(email=email).exists():
-                errors['email_error'] = 'Данный email уже используется.'
-
-    if not password:
-        errors['password_error'] = 'Пароль не может быть пустым.'
-    elif len(password) < 8:
-        errors['password_error'] = 'Пароль должен содержать не менее 8 символов.'
-    elif not any(char.isdigit() for char in password) or not any(char.isalpha() for char in password):
-        errors['password_error'] = 'Пароль должен содержать буквы и цифры.'
-
-    if password != password_rep:
-        errors['password_rep_error'] = 'Пароли не совпадают.'
-
-    return errors
+from .forms import ProfileForm, SignupForm
+from .models import Profile
 
 
 def login_view(request):
-    if request.method == 'POST':
-        username = request.POST.get('username', '').strip()
-        user = authenticate(request, username=username, password=request.POST.get('password'))
-        if user is not None:
-            login(request, user)
-            return redirect('index')
-        return render(request, 'core/login.html', {'error': 'Неверное имя или пароль', 'username': username})
-    return render(request, 'core/login.html')
+    next_url = request.POST.get('next', request.GET.get('next', ''))
+    form = AuthenticationForm(request, data=request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        login(request, form.get_user())
+        if next_url and url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(next_url)
+        return redirect('index')
+    return render(request, 'core/login.html', {'form': form, 'next': next_url})
 
 
 def signup_view(request):
-    if request.method != 'POST':
-        return render(request, 'core/signup.html')
-    username = request.POST.get('username', '').strip()
-    email = request.POST.get('email', '').strip()
-    password = request.POST.get('password', '')
-    password_rep = request.POST.get('password_rep', '')
-    errors = validate_signup_data(username, email, password, password_rep)
-    if errors:
-        return render(request, 'core/signup.html', {'username': username, 'email': email, **errors})
-    User.objects.create_user(username=username, email=email, password=password)
-    return redirect('login')
+    if request.user.is_authenticated:
+        return redirect('index')
+    form = SignupForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        return redirect('index')
+    return render(request, 'core/signup.html', {'form': form})
 
 
+@login_required
 def profile_view(request):
-    return redirect('index')
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    changing_password = request.method == 'POST' and 'change_password' in request.POST
+    form = ProfileForm(
+        request.POST if request.method == 'POST' and not changing_password else None,
+        request.FILES if request.method == 'POST' and not changing_password else None,
+        instance=profile,
+        user=request.user,
+    )
+    password_form = PasswordChangeForm(
+        request.user,
+        request.POST if changing_password else None,
+    )
+    password_form.fields['old_password'].widget.attrs.pop('autofocus', None)
+    if changing_password:
+        if password_form.is_valid():
+            user = password_form.save()
+            update_session_auth_hash(request, user)
+            return redirect('profile')
+    elif request.method == 'POST' and form.is_valid():
+        form.save()
+        return redirect('profile')
+    return render(request, 'core/profile.html', {'form': form, 'password_form': password_form})
 
 
 def logout_view(request):
-    logout(request)
+    if request.method == 'POST':
+        next_url = request.POST.get('next', '')
+        logout(request)
+        if next_url and url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(next_url)
     return redirect('index')

@@ -6,6 +6,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.contrib.auth.hashers import make_password
 from faker import Faker
 
+from core.models import Profile
 from questions.models import Answer, AnswerLike, Question, QuestionLike, Tag
 
 
@@ -58,6 +59,10 @@ class Command(BaseCommand):
                 for _ in range(batch_count)
             ]
             created = User.objects.bulk_create(users, batch_size=BATCH_SIZE)
+            Profile.objects.bulk_create(
+                [Profile(user_id=user.pk) for user in created],
+                batch_size=BATCH_SIZE,
+            )
             ids.extend(user.pk for user in created)
         return ids
 
