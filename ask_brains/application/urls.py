@@ -1,33 +1,29 @@
-"""
-URL configuration for application project.
-
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/5.2/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
-"""
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
 
-from questions import views as question_views
 from core import views as core_views
+from questions import views as question_views
+
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', question_views.index, name='index'),
-    path('hot', question_views.hot, name='hot'),
-    path('tag/<str:tag_name>/', question_views.tag, name='tag'),
+    path('hot/', question_views.hot, name='hot'),
     path('question/<int:question_id>/', question_views.question, name='question'),
     path('ask/', question_views.ask, name='ask'),
+    path('question/<int:question_id>/vote/', question_views.vote_question, name='vote_question'),
+    path('answer/<int:answer_id>/vote/', question_views.vote_answer, name='vote_answer'),
+    path('question/<int:question_id>/answer/<int:answer_id>/correct/', question_views.mark_correct, name='mark_correct'),
     path('login/', core_views.login_view, name='login'),
     path('signup/', core_views.signup_view, name='signup'),
-    path('profile/', core_views.profile_view, name='profile')
+    path('profile/', core_views.profile_view, name='profile'),
+    path('logout/', core_views.logout_view, name='logout'),
 ]
+
+urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+if settings.DEBUG:
+    import debug_toolbar
+    urlpatterns = [path('__debug__/', include(debug_toolbar.urls))] + urlpatterns
