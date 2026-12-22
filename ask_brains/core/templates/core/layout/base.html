@@ -38,12 +38,10 @@
                         </div>
                     {% else %}
                         <div class="d-flex align-items-center gap-2">
-                            <img src="{% static 'core/img/avatar.jpeg' %}" alt="Avatar" class="rounded" width="32" height="32">
                             <div class="d-flex flex-column" style="line-height: 1.2;">
-                                <span class="fw-bold">Mr. Pelican</span>
+                                <span class="fw-bold">{{ user.username }}</span>
                                 <div class="small">
-                                    <a href="{% url 'profile' %}" class="text-decoration-none">настройки</a>
-                                    <a href="#" class="text-decoration-none text-danger">выход</a>
+                                    <a href="{% url 'logout' %}" class="text-decoration-none text-danger">выход</a>
                                 </div>
                             </div>
                         </div>

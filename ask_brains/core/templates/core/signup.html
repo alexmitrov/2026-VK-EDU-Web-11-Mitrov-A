@@ -14,12 +14,13 @@
             </div>
         {% endif %}
 
-        <form method="POST" action="{% url 'signup' %}" enctype="multipart/form-data">
+        <form method="POST" action="{% url 'signup' %}">
             {% csrf_token %}
 
             <div class="mb-3">
                 <label for="regLogin" class="form-label">Логин</label>
-                <input type="text" class="form-control border-dark" id="regLogin" name="username" maxlength="50" value="{{ username|default:'' }}" placeholder="Введите свой логин" required>
+                <input type="text" class="form-control border-dark {% if username_error %}is-invalid{% endif %}" id="regLogin" name="username" maxlength="50" value="{{ username|default:'' }}" placeholder="Введите свой логин" required>
+                {% if username_error %}<div class="invalid-feedback">{{ username_error }}</div>{% endif %}
                 <div class="form-text">Используйте латиницу, цифры и символ подчёркивания. До 50 символов.</div>
             </div>
 
@@ -32,26 +33,16 @@
             </div>
 
             <div class="mb-3">
-                <label for="regNick" class="form-label">Никнейм</label>
-                <input type="text" class="form-control border-dark" id="regNick" name="nickname" maxlength="50" value="{{ nickname|default:'' }}" placeholder="Как вас показывать">
-                <div class="form-text">Максимум 50 символов</div>
-            </div>
-
-            <div class="mb-3">
                 <label for="regPass" class="form-label">Пароль</label>
-                <input type="password" class="form-control border-dark" id="regPass" name="password" maxlength="100" placeholder="********" required>
+                <input type="password" class="form-control border-dark {% if password_error %}is-invalid{% endif %}" id="regPass" name="password" maxlength="100" placeholder="********" required>
+                {% if password_error %}<div class="invalid-feedback">{{ password_error }}</div>{% endif %}
                 <div class="form-text">Не менее 8 символов, буквы и цифры.</div>
             </div>
 
             <div class="mb-3">
                 <label for="regPassRep" class="form-label">Повторите пароль</label>
-                <input type="password" class="form-control border-dark" id="regPassRep" name="password_rep" maxlength="100" placeholder="********" required>
-            </div>
-
-            <div class="mb-3">
-                <label for="regAvatar" class="form-label">Загрузите аватар</label>
-                <input class="form-control border-dark" type="file" id="regAvatar" name="avatar" accept="image/jpeg,image/png,image/gif">
-                <div class="form-text">JPG, PNG или GIF. Не более 2 МБ.</div>
+                <input type="password" class="form-control border-dark {% if password_rep_error %}is-invalid{% endif %}" id="regPassRep" name="password_rep" maxlength="100" placeholder="********" required>
+                {% if password_rep_error %}<div class="invalid-feedback">{{ password_rep_error }}</div>{% endif %}
             </div>
 
             <button type="submit" class="btn btn-primary">Зарегистрироваться</button>
