@@ -7,24 +7,27 @@
         <div class="card-body">
             <div class="row">
                 <div class="col-4 col-md-3 col-lg-2 text-center">
-                    <img src="{% static 'core/img/avatar.jpeg' %}" class="img-fluid border mb-2" alt="avatar">
-                    <div class="d-flex align-items-center justify-content-center border rounded">
-                        <button class="btn btn-sm px-1 py-0 btn-success text-white" type="button" aria-label="Нравится" aria-pressed="true">&uarr;</button>
-                        <span class="px-2 text-success fw-bold">6</span>
-                        <button class="btn btn-sm px-1 py-0" type="button" aria-label="Не нравится">&darr;</button>
+                    {% if question.author and question.author.profile.avatar %}
+                        <img src="{{ question.author.profile.avatar.url }}" class="user-avatar mb-2" alt="Аватар автора">
+                    {% else %}
+                        <img src="{% static 'questions/img/avatar.jpeg' %}" class="user-avatar mb-2" alt="Аватар автора">
+                    {% endif %}
+                    <div class="vote-control" data-rating="question" data-current-vote="{{ question.vote }}">
+                        <button class="vote-button vote-up {% if question.vote == 1 %}is-selected{% endif %}" type="button" data-vote-url="{% url 'vote_question' question_id=question.id %}" data-value="1" {% if not user.is_authenticated %}disabled title="Войдите, чтобы оценить вопрос"{% else %}title="{% if question.vote == 1 %}Отменить лайк{% else %}Нравится{% endif %}"{% endif %}>&uarr;</button>
+                        <span class="vote-rating" data-rating-value>{{ question.rating }}</span>
+                        <button class="vote-button vote-down {% if question.vote == -1 %}is-selected{% endif %}" type="button" data-vote-url="{% url 'vote_question' question_id=question.id %}" data-value="-1" {% if not user.is_authenticated %}disabled title="Войдите, чтобы оценить вопрос"{% else %}title="{% if question.vote == -1 %}Отменить дизлайк{% else %}Не нравится{% endif %}"{% endif %}>&darr;</button>
                     </div>
                 </div>
                 <div class="col-8 col-md-9 col-lg-10">
                     <h1 class="h4">{{ question.title }}</h1>
                     <p>{{ question.text }}</p>
                     <div class="small text-muted mb-2">
-                        <span>{{ question.created_at }}</span>
-                        <span class="ms-3">Ответов: {{ answers|length }}</span>
+                        <span>{{ question.created_at|date:"d.m.Y, H:i" }}</span>
+                        <span class="ms-3">Ответов: {{ question.answers_count }}</span>
                     </div>
-                    <div class="small">
-                        Тэги:
-                        {% for tag in question.top_tags %}
-                            <a href="{% url 'tag' tag_name=tag %}" class="text-decoration-none">{{ tag }}</a>
+                    <div class="small">Теги:
+                        {% for tag in question.tags.all %}
+                            <a href="/?tag={{ tag.name|urlencode }}" class="text-decoration-none">{{ tag.name }}</a>
                         {% endfor %}
                     </div>
                 </div>
@@ -32,66 +35,39 @@
         </div>
     </div>
 
-    <div id="answers">
+    <div id="answers"
+         data-question-id="{{ question.id }}"
+         data-page-number="{{ page_obj.number }}"
+         data-fragment-url="{% url 'answer_fragment' question_id=question.id answer_id=0 %}"
+         data-centrifugo-url="{{ centrifugo_ws_url }}"
+         data-centrifugo-token="{{ centrifugo_token }}"
+         data-channel="question:{{ question.id }}">
     {% for answer in answers %}
-        <div class="card mb-3 border-dark">
-            <div class="card-body">
-                <div class="row">
-                    <div class="col-4 col-md-3 col-lg-2 text-center">
-                        <img src="{% static 'core/img/avatar.jpeg' %}" class="img-fluid border mb-2" alt="avatar">
-                        <div class="d-flex align-items-center justify-content-center border rounded mb-2">
-                            {% if forloop.first %}
-                                <button class="btn btn-sm px-1 py-0 btn-success text-white" type="button" aria-label="Нравится" aria-pressed="true">&uarr;</button>
-                                <span class="px-2 text-success fw-bold">{{ answer.likes }}</span>
-                                <button class="btn btn-sm px-1 py-0" type="button" aria-label="Не нравится">&darr;</button>
-                            {% elif forloop.last %}
-                                <button class="btn btn-sm px-1 py-0" type="button" aria-label="Нравится">&uarr;</button>
-                                <span class="px-2 text-danger fw-bold">{{ answer.likes }}</span>
-                                <button class="btn btn-sm px-1 py-0 btn-danger text-white" type="button" aria-label="Не нравится" aria-pressed="true">&darr;</button>
-                            {% else %}
-                                <button class="btn btn-sm px-1 py-0" type="button" aria-label="Нравится">&uarr;</button>
-                                <span class="px-2 fw-bold">{{ answer.likes }}</span>
-                                <button class="btn btn-sm px-1 py-0" type="button" aria-label="Не нравится">&darr;</button>
-                            {% endif %}
-                        </div>
-                    </div>
-                    <div class="col-8 col-md-9 col-lg-10">
-                        <p>{{ answer.text }}</p>
-                        <div class="small text-muted mb-2">{{ answer.created_at }}</div>
-                        <div class="form-check mt-3">
-                            {% if answer.is_correct %}
-                                <input class="form-check-input" type="checkbox" value="" id="correctCheck{{ answer.id }}" checked>
-                                <label class="form-check-label text-success fw-bold" for="correctCheck{{ answer.id }}">
-                                    Верно!
-                                </label>
-                            {% else %}
-                                <input class="form-check-input" type="checkbox" value="" id="correctCheck{{ answer.id }}">
-                                <label class="form-check-label" for="correctCheck{{ answer.id }}">
-                                    Верно!
-                                </label>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        {% include 'questions/partials/answer.html' with answer=answer %}
     {% empty %}
-        <p class="text-muted">Ответов пока нет.</p>
+        <p class="text-muted" id="no-answers">Ответов пока нет.</p>
     {% endfor %}
     </div>
 
-    <nav aria-label="Answers pagination">
-        <ul class="pagination">
-            <li class="page-item active"><a class="page-link" href="#">1</a></li>
-            <li class="page-item"><a class="page-link" href="#">2</a></li>
-        </ul>
-    </nav>
+    {% include 'questions/partials/pagination.html' %}
 
-    <form id="answer-form" class="mt-4 mb-5" method="POST" action="{% url 'question' question.id %}">
+    <form id="answer-form" class="mt-4 mb-5" method="POST" action="{% url 'question' question_id=question.id %}">
         {% csrf_token %}
-        <label for="answerText" class="form-label">Ваш ответ</label>
-        <textarea class="form-control mb-3 border-dark" id="answerText" name="text" rows="4" placeholder="Введите свой ответ"></textarea>
-        <button class="btn btn-primary" type="submit">Ответить</button>
+        <label for="id_text" class="form-label">Ваш ответ</label>
+        {% if user.is_authenticated %}
+            {{ answer_form.text }}
+            {% for error in answer_form.text.errors %}<div class="text-danger small mb-2">{{ error }}</div>{% endfor %}
+            <button class="btn btn-primary" type="submit">Ответить</button>
+        {% else %}
+            <textarea class="form-control mb-3 border-dark" id="id_text" rows="4" disabled title="Войдите, чтобы добавить ответ" placeholder="Войдите, чтобы добавить ответ"></textarea>
+            <button class="btn btn-primary" type="button" disabled title="Войдите, чтобы добавить ответ">Ответить</button>
+            <a href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}" class="ms-2">Войти</a>
+        {% endif %}
     </form>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'questions/js/centrifuge.js' %}"></script>
+<script src="{% static 'questions/js/realtime.js' %}"></script>
 {% endblock %}

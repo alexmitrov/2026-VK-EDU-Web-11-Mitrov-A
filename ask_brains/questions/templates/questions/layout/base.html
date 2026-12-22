@@ -7,6 +7,7 @@
     <title>AskBrains</title>
     <link rel="icon" href="{% static 'questions/img/favicon.ico' %}" type="image/x-icon">
     <link rel="stylesheet" href="{% static 'questions/css/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'questions/css/style.css' %}">
 </head>
 
 <body class="d-flex flex-column min-vh-100 bg-light">
@@ -20,12 +21,17 @@
 
                 <div class="col-12 col-md-5 mb-3 mb-md-0">
                     <form class="d-flex" action="{% url 'index' %}" method="GET">
-                        <div class="input-group me-3">
-                            <input class="form-control" type="search" name="q" placeholder="Search" aria-label="Search">
+                        <div class="input-group me-3 position-relative">
+                            <input id="search-input" class="form-control" type="search" name="q" placeholder="Поиск вопросов" aria-label="Поиск вопросов" autocomplete="off">
                             <button class="btn btn-outline-secondary text-nowrap" type="submit">Найти</button>
+                            <div id="search-suggestions" class="search-suggestions d-none"></div>
                         </div>
 
-                        <a href="{% url 'ask' %}" class="btn btn-outline-success text-nowrap">Задать вопрос!</a>
+                        {% if user.is_authenticated %}
+                            <a href="{% url 'ask' %}" class="btn btn-outline-success text-nowrap">Задать вопрос!</a>
+                        {% else %}
+                            <a href="{% url 'login' %}?next={% url 'ask' %}" class="btn btn-outline-success text-nowrap" title="Войдите, чтобы задать вопрос">Задать вопрос!</a>
+                        {% endif %}
                     </form>
                 </div>
 
@@ -37,12 +43,21 @@
                         </div>
                     {% else %}
                         <div class="d-flex align-items-center gap-2">
-                            <img src="{% static 'questions/img/avatar.jpeg' %}" alt="Avatar" class="rounded" width="32" height="32">
-                            <div class="d-flex flex-column" style="line-height: 1.2;">
-                                <span class="fw-bold">Mr. Pelican</span>
-                                <div class="small">
-                                    <a href="{% url 'profile' %}" class="text-decoration-none">настройки</a>
-                                    <a href="#" class="text-decoration-none text-danger">выход</a>
+                            {% if user.profile.avatar %}
+                                <img src="{{ user.profile.avatar.url }}" alt="Аватар" class="header-avatar">
+                            {% else %}
+                                <img src="{% static 'questions/img/avatar.jpeg' %}" alt="Аватар" class="header-avatar">
+                            {% endif %}
+                            <div class="d-flex flex-column">
+                                <span class="fw-bold">{% if user.first_name %}{{ user.first_name }}{% if user.last_name %} {{ user.last_name }}{% endif %}{% else %}{{ user.username }}{% endif %}</span>
+                                <span class="small text-muted">@{{ user.username }}</span>
+                                <div class="d-flex align-items-center gap-2 small">
+                                    <a href="{% url 'profile' %}" class="text-decoration-none">профиль</a>
+                                    <form method="POST" action="{% url 'logout' %}" class="m-0">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                        <button type="submit" class="btn btn-link p-0 text-danger text-decoration-none">выход</button>
+                                    </form>
                                 </div>
                             </div>
                         </div>
@@ -62,21 +77,25 @@
                 <div class="mb-4">
                     <h3 class="h5 mb-3">Популярные теги</h3>
                     <div class="d-flex flex-wrap gap-2">
-                        <a href="{% url 'tag' tag_name='perl' %}" class="text-decoration-none">perl</a>
-                        <a href="{% url 'tag' tag_name='python' %}" class="text-decoration-none text-success">python</a>
-                        <a href="{% url 'tag' tag_name='TechnoPark' %}" class="text-decoration-none">TechnoPark</a>
-                        <a href="{% url 'tag' tag_name='MySQL' %}" class="text-decoration-none text-danger">MySQL</a>
-                        <a href="{% url 'tag' tag_name='django' %}" class="text-decoration-none">django</a>
+                        {% for tag in popular_tags %}
+                            <a href="/?tag={{ tag.name|urlencode }}" class="text-decoration-none">{{ tag.name }} <span class="text-muted">({{ tag.question_count }})</span></a>
+                        {% empty %}
+                            <span class="text-muted">Пока нет тегов</span>
+                        {% endfor %}
                     </div>
                 </div>
 
                 <div>
-                    <h3 class="h5 mb-3">Топ пользователей</h3>
+                    <h3 class="h5 mb-3">Лучшие пользователи за неделю</h3>
                     <ul class="list-unstyled">
-                        <li><a href="#" class="text-decoration-none">Mr. Freeman</a></li>
-                        <li><a href="#" class="text-decoration-none">Dr. House</a></li>
-                        <li><a href="#" class="text-decoration-none">Bender</a></li>
-                        <li><a href="#" class="text-decoration-none">Queen Victoria</a></li>
+                        {% for top_user in top_users %}
+                            <li class="mb-1">
+                                <span class="text-decoration-none">{% if top_user.first_name %}{{ top_user.first_name }}{% if top_user.last_name %} {{ top_user.last_name }}{% endif %}{% else %}{{ top_user.username }}{% endif %}</span>
+                                <span class="small text-muted">@{{ top_user.username }} · {{ top_user.score }}</span>
+                            </li>
+                        {% empty %}
+                            <li class="text-muted">Пока нет оценок за последнюю неделю</li>
+                        {% endfor %}
                     </ul>
                 </div>
             </div>
@@ -90,5 +109,8 @@
     </footer>
 
     <script src="{% static 'questions/js/bootstrap.bundle.min.js' %}"></script>
+    <script src="{% static 'questions/js/forms.js' %}"></script>
+    <script src="{% static 'questions/js/search.js' %}"></script>
+    {% block extra_scripts %}{% endblock %}
 </body>
 </html>

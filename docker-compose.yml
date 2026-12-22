@@ -1,13 +1,96 @@
-version: '3.8'
-
 services:
+  db:
+    image: postgres:15
+    env_file:
+      - .env.docker
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   web:
-    build: .
-    ports:
-      - "8000:8000"
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - ./ask_brains:/ask_brains
       - media_volume:/ask_brains/media
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.docker
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  celery:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: celery -A application worker --loglevel=info
+    volumes:
+      - ./ask_brains:/ask_brains
+      - media_volume:/ask_brains/media
+    env_file:
+      - .env.docker
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      centrifugo:
+        condition: service_started
+      maildev:
+        condition: service_started
+
+  celerybeat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: celery -A application beat --loglevel=info --scheduler redbeat.RedBeatScheduler
+    volumes:
+      - ./ask_brains:/ask_brains
+    env_file:
+      - .env.docker
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  centrifugo:
+    image: centrifugo/centrifugo:v6
+    command: centrifugo -c config.json
+    env_file:
+      - .env.docker
+    volumes:
+      - ./centrifugo/config.json:/centrifugo/config.json:ro
+    ports:
+      - "8001:8000"
+
+  maildev:
+    image: maildev/maildev:2.2.1
+    command: bin/maildev --web 1080 --smtp 1025
+    ports:
+      - "1080:1080"
+      - "1025:1025"
 
 volumes:
+  postgres_data:
+  redis_data:
   media_volume:
