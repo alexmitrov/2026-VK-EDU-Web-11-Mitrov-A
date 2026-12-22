@@ -21,9 +21,10 @@
 
                 <div class="col-12 col-md-5 mb-3 mb-md-0">
                     <form class="d-flex" action="{% url 'index' %}" method="GET">
-                        <div class="input-group me-3">
-                            <input class="form-control" type="search" name="q" placeholder="Search" aria-label="Search">
+                        <div class="input-group me-3 position-relative">
+                            <input id="search-input" class="form-control" type="search" name="q" placeholder="Поиск вопросов" aria-label="Поиск вопросов" autocomplete="off">
                             <button class="btn btn-outline-secondary text-nowrap" type="submit">Найти</button>
+                            <div id="search-suggestions" class="search-suggestions d-none"></div>
                         </div>
 
                         {% if user.is_authenticated %}
@@ -85,15 +86,15 @@
                 </div>
 
                 <div>
-                    <h3 class="h5 mb-3">Топ пользователей за месяц</h3>
+                    <h3 class="h5 mb-3">Лучшие пользователи за неделю</h3>
                     <ul class="list-unstyled">
                         {% for top_user in top_users %}
                             <li class="mb-1">
                                 <span class="text-decoration-none">{% if top_user.first_name %}{{ top_user.first_name }}{% if top_user.last_name %} {{ top_user.last_name }}{% endif %}{% else %}{{ top_user.username }}{% endif %}</span>
-                                <span class="small text-muted">@{{ top_user.username }} · {{ top_user.question_count }}</span>
+                                <span class="small text-muted">@{{ top_user.username }} · {{ top_user.score }}</span>
                             </li>
                         {% empty %}
-                            <li class="text-muted">Пока нет вопросов за последний месяц</li>
+                            <li class="text-muted">Пока нет оценок за последнюю неделю</li>
                         {% endfor %}
                     </ul>
                 </div>
@@ -109,5 +110,7 @@
 
     <script src="{% static 'questions/js/bootstrap.bundle.min.js' %}"></script>
     <script src="{% static 'questions/js/forms.js' %}"></script>
+    <script src="{% static 'questions/js/search.js' %}"></script>
+    {% block extra_scripts %}{% endblock %}
 </body>
 </html>

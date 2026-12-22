@@ -65,3 +65,27 @@ html {
     text-align: center;
     font-weight: 700;
 }
+
+.search-suggestions {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 1050;
+    background: #fff;
+    border: 1px solid #ced4da;
+    border-top: 0;
+    border-radius: 0 0 .375rem .375rem;
+    box-shadow: 0 .25rem .5rem rgba(0, 0, 0, .08);
+    max-height: 320px;
+    overflow-y: auto;
+}
+.search-suggestions a {
+    display: block;
+    padding: .5rem .75rem;
+    color: #212529;
+    text-decoration: none;
+}
+.search-suggestions a:hover {
+    background: #f1f3f5;
+}

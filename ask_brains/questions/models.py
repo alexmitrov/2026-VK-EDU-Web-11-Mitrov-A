@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Count, IntegerField, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
+from django.contrib.postgres.indexes import GinIndex
 
 
 class Tag(models.Model):
@@ -83,7 +85,11 @@ class QuestionQuerySet(models.QuerySet):
         return self.filter(tags__name=tag_name)
 
     def search(self, query):
-        return self.filter(Q(title__icontains=query) | Q(text__icontains=query))
+        vector = SearchVector('title', weight='A', config='russian') + SearchVector('text', weight='B', config='russian')
+        search_query = SearchQuery(query, config='russian', search_type='websearch')
+        return self.annotate(search=vector, rank=SearchRank(vector, search_query)).filter(
+            search=search_query
+        ).order_by('-rank', '-created_at')
 
     def with_tags(self):
         return self.prefetch_related('tags')
@@ -193,6 +199,13 @@ class Question(models.Model):
         verbose_name = 'Вопрос'
         verbose_name_plural = 'Вопросы'
         ordering = ['-created_at', '-pk']
+        indexes = [
+            GinIndex(
+                SearchVector('title', weight='A', config='russian') +
+                SearchVector('text', weight='B', config='russian'),
+                name='question_search_gin',
+            ),
+        ]
 
     def __str__(self):
         return self.title

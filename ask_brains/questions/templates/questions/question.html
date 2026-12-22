@@ -35,36 +35,17 @@
         </div>
     </div>
 
-    <div id="answers">
+    <div id="answers"
+         data-question-id="{{ question.id }}"
+         data-page-number="{{ page_obj.number }}"
+         data-fragment-url="{% url 'answer_fragment' question_id=question.id answer_id=0 %}"
+         data-centrifugo-url="{{ centrifugo_ws_url }}"
+         data-centrifugo-token="{{ centrifugo_token }}"
+         data-channel="question:{{ question.id }}">
     {% for answer in answers %}
-        <div class="card mb-3 border-dark" id="answer-{{ answer.id }}">
-            <div class="card-body">
-                <div class="row">
-                    <div class="col-4 col-md-3 col-lg-2 text-center">
-                        {% if answer.author and answer.author.profile.avatar %}
-                            <img src="{{ answer.author.profile.avatar.url }}" class="user-avatar mb-2" alt="Аватар автора">
-                        {% else %}
-                            <img src="{% static 'questions/img/avatar.jpeg' %}" class="user-avatar mb-2" alt="Аватар автора">
-                        {% endif %}
-                        <div class="vote-control mb-2" data-rating="answer" data-current-vote="{{ answer.vote }}">
-                            <button class="vote-button vote-up {% if answer.vote == 1 %}is-selected{% endif %}" type="button" data-vote-url="{% url 'vote_answer' answer_id=answer.id %}" data-value="1" {% if not user.is_authenticated %}disabled title="Войдите, чтобы оценить ответ"{% else %}title="{% if answer.vote == 1 %}Отменить лайк{% else %}Нравится{% endif %}"{% endif %}>&uarr;</button>
-                            <span class="vote-rating" data-rating-value>{{ answer.rating }}</span>
-                            <button class="vote-button vote-down {% if answer.vote == -1 %}is-selected{% endif %}" type="button" data-vote-url="{% url 'vote_answer' answer_id=answer.id %}" data-value="-1" {% if not user.is_authenticated %}disabled title="Войдите, чтобы оценить ответ"{% else %}title="{% if answer.vote == -1 %}Отменить дизлайк{% else %}Не нравится{% endif %}"{% endif %}>&darr;</button>
-                        </div>
-                    </div>
-                    <div class="col-8 col-md-9 col-lg-10">
-                        <p>{{ answer.text }}</p>
-                        <div class="small text-muted mb-2">{{ answer.created_at|date:"d.m.Y, H:i" }}</div>
-                        <div class="form-check mt-3">
-                            <input class="form-check-input" type="checkbox" id="correctCheck{{ answer.id }}" data-correct-url="{% url 'mark_correct' question_id=question.id answer_id=answer.id %}" {% if answer.is_correct %}checked{% endif %} {% if not user.is_authenticated or question.author_id != user.id %}disabled title="{% if not user.is_authenticated %}Войдите, чтобы выбрать правильный ответ{% else %}Только автор вопроса может выбрать правильный ответ{% endif %}"{% endif %}>
-                            <label class="form-check-label {% if answer.is_correct %}text-success fw-bold{% endif %}" for="correctCheck{{ answer.id }}">Верно!</label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        {% include 'questions/partials/answer.html' with answer=answer %}
     {% empty %}
-        <p class="text-muted">Ответов пока нет.</p>
+        <p class="text-muted" id="no-answers">Ответов пока нет.</p>
     {% endfor %}
     </div>
 
@@ -84,4 +65,9 @@
         {% endif %}
     </form>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'questions/js/centrifuge.js' %}"></script>
+<script src="{% static 'questions/js/realtime.js' %}"></script>
 {% endblock %}

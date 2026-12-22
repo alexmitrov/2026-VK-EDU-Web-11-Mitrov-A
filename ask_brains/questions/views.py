@@ -2,10 +2,11 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Sum
 from django.http import JsonResponse
-from django.shortcuts import redirect, render
-from django.views.decorators.http import require_POST
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST, require_GET
 
 from .models import Answer, AnswerLike, Question, QuestionLike
+from django.template.loader import render_to_string
 from .services import get_question_detail, handle_ask, render_question_detail, submit_answer
 from .utils import get_pagination_query, paginate
 
@@ -122,3 +123,32 @@ def mark_correct(request, question_id, answer_id):
         answer.is_correct = not answer.is_correct
         answer.save(update_fields=('is_correct',))
     return JsonResponse({'is_correct': answer.is_correct})
+
+
+@require_GET
+def answer_fragment(request, question_id, answer_id):
+    answer = get_object_or_404(
+        Answer.objects.select_related('question', 'question__author', 'author', 'author__profile').with_ratings(request.user),
+        pk=answer_id,
+        question_id=question_id,
+    )
+    html = render_to_string(
+        'questions/partials/answer.html',
+        {'answer': answer, 'question': answer.question, 'user': request.user},
+        request=request,
+    )
+    return JsonResponse({'html': html})
+
+
+@require_GET
+def search_suggest(request):
+    query = request.GET.get('q', '').strip()
+    if len(query) < 2:
+        return JsonResponse({'results': []})
+    results = Question.objects.search(query)[:8]
+    return JsonResponse({
+        'results': [
+            {'title': item.title, 'url': item.get_absolute_url()}
+            for item in results
+        ]
+    })
